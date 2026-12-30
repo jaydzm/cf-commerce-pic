@@ -1,0 +1,40 @@
+name: Refresh Product Images
+
+# 定时为 R2 里缺失的列表缩略图(WebP)与详情图集(WebP)补齐；脚本幂等，已存在自动跳过。
+# 触发：定时（UTC，每 30 分钟）+ 仓库 Actions 页可手动 Run workflow。
+# 凭证读 GitHub Secrets：CLOUDFLARE_EMAIL / CLOUDFLARE_API_KEY(Global Key) / CLOUDFLARE_ACCOUNT_ID。
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install sharp (local only, not saved to lockfile)
+        run: npm install sharp --no-save --no-audit --no-fund
+
+      - name: Generate list thumbnails (WebP)
+        env:
+          CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
+          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: commerce-images-apac
+        run: node scripts/gen-thumbs.mjs
+
+      - name: Generate detail WebP
+        env:
+          CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
+          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: commerce-images-apac
+        run: node scripts/gen-detail.mjs
